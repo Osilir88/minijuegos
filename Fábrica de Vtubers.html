@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fábrica de VTubers</title>
+<style>
+:root{--bg:#dfe4ff;--card:#fff;--ink:#22184a;--acc:#ff4f8b}
+@media(prefers-color-scheme:dark){:root{--bg:#181233;--card:#261d4d;--ink:#f1edff;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS",system-ui,sans-serif}
+main{max-width:820px;margin:auto;padding:20px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+h1{grid-column:1/-1;margin:0;font-size:2.2rem}
+section{background:var(--card);border-radius:20px;padding:18px}
+svg{width:100%;display:block;border-radius:12px}
+input,select,button{font:inherit;padding:10px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);margin:4px 4px 4px 0}
+button{cursor:pointer}.p{background:var(--acc);border-color:var(--acc);color:#22184a;font-weight:bold}
+</style></head><body><main>
+<h1>Fábrica de VTubers</h1>
+<section><div id="avatar"></div>
+<button id="mic">Activar micrófono</button><button id="png">Guardar imagen</button>
+<div id="aviso" role="status"></div></section>
+<section>
+<input id="idea" placeholder="Idea: gato, demonio, espacio...">
+<button class="p" id="crear">Crear VTuber</button>
+<div id="ficha"></div><button id="json">Guardar ficha</button></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+let r=Math.random, v;
+const pick=a=>a[Math.floor(r()*a.length)];
+const temas={gato:"gato",neko:"gato",demonio:"demonio",diablo:"demonio",espacio:"alien",alien:"alien",zorro:"zorro",kitsune:"zorro"};
+const lore={
+gato:"era el gato de un programador y aprendió a hablar leyendo sus errores",
+demonio:"fue expulsado del infierno por ser demasiado amable",
+alien:"vino a conquistar la Tierra, pero descubrió los videojuegos",
+zorro:"cuida un santuario con wifi y vive de donaciones de tofu"};
+function crear(){
+ const t=$("idea").value.toLowerCase();
+ const esp=temas[Object.keys(temas).find(k=>t.includes(k))]||pick(Object.keys(lore));
+ v={especie:esp,
+ nombre:pick(["Yumi","Kiro","Nova","Luna","Riku","Mika","Zeni","Aoi"])+" "+pick(["Hoshino","Kurobane","Tsukimi","Starfall","Mochi","Neón"]),
+ personalidad:pick(["caótica","tímida","competitiva","dormilona","dramática","dulce pero troll"]),
+ contenido:pick(["juegos de terror","karaoke","charlas nocturnas","speedruns","dibujo en directo"]),
+ saludo:pick(["¡Holiii, mortales!","Ehm... ¿se me oye?","¡Ha llegado quien esperabais!","Buenas, traed merienda."]),
+ fans:pick(["Los Mochis","La Tripulación","Los Michis","Las Estrellitas"]),
+ historia:lore[esp],
+ pelo:pick(["#ff6fae","#7b5cff","#29c5c0","#ffb02e","#e8e8f5","#3b2b63","#e5484d"]),
+ ojos:pick(["#2563eb","#16a34a","#d9346a","#8b5cf6","#d97706"]),
+ ropa:pick(["#22184a","#ff4f8b","#3a86ff","#2a9d8f"]),
+ largo:r()<.5};
+ pintar();
+}
+let ren,escena,cam,cabeza,boca,ojos=[],gx=0,gy=0;
+function iniciar(){
+ ren=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+ ren.setSize(600,680,false);ren.domElement.style.cssText="width:100%;border-radius:12px;touch-action:none;cursor:grab";
+ $("avatar").appendChild(ren.domElement);
+ escena=new THREE.Scene();escena.background=new THREE.Color("#b9c4ff");
+ cam=new THREE.PerspectiveCamera(35,600/680,.1,100);cam.position.set(0,0,9);
+ escena.add(new THREE.HemisphereLight(0xffffff,0x777799,.8));
+ const l=new THREE.DirectionalLight(0xffffff,.45);l.position.set(3,4,5);escena.add(l);
+ const c=ren.domElement;
+ c.onpointerdown=e=>c.setPointerCapture(e.pointerId);
+ c.onpointermove=e=>{if(e.buttons){gy+=e.movementX*.01;gx=Math.max(-.5,Math.min(.5,gx+e.movementY*.01))}};
+ requestAnimationFrame(function anim(t){cabeza.rotation.set(gx,gy+Math.sin(t/1500)*.25,0);
+  const s=t%3500<130?.1:1;ojos.forEach(o=>o.scale.y=s);
+  ren.render(escena,cam);requestAnimationFrame(anim)});
+}
+function bola(color,x,y,z,sx,sy,sz,padre=cabeza,geo=new THREE.SphereGeometry(1,32,24)){
+ const m=new THREE.Mesh(geo,new THREE.MeshToonMaterial({color}));
+ m.position.set(x,y,z);m.scale.set(sx,sy,sz);padre.add(m);return m;
+}
+function pintar(){
+ if(!ren)iniciar();
+ if(cabeza)escena.remove(cabeza);
+ cabeza=new THREE.Group();escena.add(cabeza);ojos=[];
+ const p=v.pelo,piel=v.especie=="alien"?"#bdf0c8":"#ffe0cc";
+ bola(piel,0,0,0,1.5,1.6,1.4);
+ bola(p,0,.3,-.25,1.72,1.7,1.55);
+ if(v.largo)bola(p,0,-.8,-.7,1.6,1.9,.9);
+ for(let i=-3;i<=3;i++)bola(p,i*.36,1.12-Math.abs(i)*.06,1.05-Math.abs(i)*.09,.27,.48,.22);
+ bola(v.ropa,0,-2.7,-.1,1.7,1.3,1);
+ for(const s of [-1,1]){
+  const o=new THREE.Group();o.position.set(s*.55,0,1.3);cabeza.add(o);ojos.push(o);
+  bola("#ffffff",0,0,0,.34,.42,.15,o);bola(v.ojos,0,-.03,.11,.23,.31,.08,o);bola("#ffffff",-.08,.11,.2,.08,.08,.04,o);
+  bola("#ff8fab",s*.9,-.5,1.05,.22,.12,.08);
+  const cono=()=>new THREE.ConeGeometry(1,1,24);
+  if(v.especie=="alien"){bola(p,s*.6,2.2,0,.07,.9,.07);bola(p,s*.6,2.7,0,.23,.23,.23)}
+  else{const d=v.especie=="demonio",z=v.especie=="zorro";
+   const e=bola(d?"#8b1e3f":p,s*1.05,1.85,0,d?.3:.6,z?1.6:1.1,d?.3:.35,cabeza,cono());e.rotation.z=-s*.4;
+   if(!d)bola("#ff8fab",s*1.05,1.8,.2,.3,z?1:.65,.2,cabeza,cono()).rotation.z=-s*.4}
+ }
+ boca=bola("#8b1e3f",0,-.75,1.25,.24,.07,.1);
+ $("ficha").innerHTML=`<h2>${v.nombre}</h2><p><i>“${v.saludo}”</i></p><p><b>Especie:</b> ${v.especie}<br><b>Personalidad:</b> ${v.personalidad}<br><b>Hace:</b> ${v.contenido}<br><b>Fans:</b> ${v.fans}</p><p><b>Historia:</b> ${v.nombre} ${v.historia}.</p>`;
+}
+let activo=false;
+$("mic").onclick=async()=>{
+ if(activo)return;
+ try{
+  const s=await navigator.mediaDevices.getUserMedia({audio:true});
+  const c=new AudioContext(),an=c.createAnalyser();c.createMediaStreamSource(s).connect(an);
+  const d=new Uint8Array(an.fftSize);activo=true;$("aviso").textContent="Habla y moverá la boca.";
+  (function f(){an.getByteTimeDomainData(d);let m=0;d.forEach(x=>m=Math.max(m,Math.abs(x-128)));
+  boca.scale.y=.07+Math.min(m/150,.25);requestAnimationFrame(f)})();
+ }catch(e){$("aviso").textContent="No se pudo usar el micrófono. Abre el archivo en tu navegador y permite el acceso."}
+};
+function bajar(txt,tipo,nombre){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nombre;a.click()}
+$("png").onclick=()=>{const a=document.createElement("a");a.href=ren.domElement.toDataURL();a.download=v.nombre+".png";a.click()};
+$("json").onclick=()=>bajar(JSON.stringify(v,null,2),"application/json",v.nombre+".json");
+$("crear").onclick=crear;
+$("idea").onkeydown=e=>{if(e.key=="Enter")crear()};
+crear();
+</script></body></html>

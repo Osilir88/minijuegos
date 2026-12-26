@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Caza ratones</title>
+<meta name="claude:search" content="Caza bloquitos es un minijuego de lógica en un tablero 2D, parecido al buscaminas. Se tocan casillas y se usan las pistas numéricas para encontrar cinco bichitos cúbicos escondidos. Tiene un reto diario y tableros al azar.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e9eef8;--tx:#1d2440;--tile:#ffc83d;--edge:#d99a12;--open:#fff;--hit:#f26d85}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#171c33;--tx:#eef1ff;--open:#2a3254}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#171c33;--tx:#eef1ff;--open:#2a3254}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif;text-align:center}
+main{max-width:420px;margin:auto;padding:20px 16px}
+h1{margin:0;font-size:2.2rem;line-height:1.1}
+#board{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:16px 0}
+#board button{aspect-ratio:1;padding:0;border:0;border-radius:2px;font:800 1.5rem monospace;background:var(--tile);box-shadow:0 4px 0 var(--edge);color:var(--tx);cursor:pointer}
+#board button.open{background:var(--open);box-shadow:none;transform:translateY(4px)}
+#board button.hit{background:var(--hit)}
+#board svg{width:80%;height:80%;display:block;margin:auto;shape-rendering:crispEdges}
+.act{font:700 1rem system-ui;padding:10px 16px;margin:4px;border-radius:99px;border:2px solid var(--tx);background:none;color:var(--tx);cursor:pointer}
+button:focus-visible{outline:3px solid var(--tx);outline-offset:3px}
+#status{font-weight:700;min-height:3em}
+textarea{width:100%;height:6em;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Caza bloquitos</h1>
+<p>Hay 5 bloquitos escondidos. Cada número indica cuántos hay en las casillas de alrededor, incluidas las diagonales. Encuéntralos con los menos fallos posibles.</p>
+<div id="status" aria-live="polite"></div>
+<div id="board"></div>
+<button class="act" id="daily">Reto del día</button>
+<button class="act" id="random">Tablero al azar</button>
+<button class="act" id="share" hidden>Copiar mi resultado</button>
+<textarea id="out" hidden readonly aria-label="Resultado para copiar"></textarea>
+</main>
+<script>
+const N=6,M=5,$=id=>document.getElementById(id);
+const BICHO='<svg viewBox="0 0 8 8" aria-hidden="true"><path fill="#5b3fd1" d="M1 0h1v2H1zM6 0h1v2H6zM0 2h8v5H0zM1 7h2v1H1zM5 7h2v1H5z"/><path fill="#fff" d="M1 3h2v2H1zM5 3h2v2H5z"/><path fill="#1d2440" d="M2 4h1v1H2zM5 4h1v1H5z"/><path fill="#ffc83d" d="M3 5h2v1H3z"/></svg>';
+let mice,open,found,miss,label;
+function rng(s){return()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=(t+Math.imul(t^t>>>7,61|t))^t;return((t^t>>>14)>>>0)/4294967296}}
+const near=i=>{const r=i/N|0,c=i%N,a=[];for(let y=r-1;y<=r+1;y++)for(let x=c-1;x<=c+1;x++)if(y>=0&&y<N&&x>=0&&x<N&&y*N+x!==i)a.push(y*N+x);return a};
+function start(daily){
+ const d=new Date(),rand=daily?rng(d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()):Math.random;
+ label=daily?'Reto del '+d.toLocaleDateString('es-ES'):'Tablero al azar';
+ mice=new Set();while(mice.size<M)mice.add(Math.floor(rand()*N*N));
+ open=new Set();found=0;miss=0;
+ $('share').hidden=$('out').hidden=true;$('share').textContent='Copiar mi resultado';
+ $('board').innerHTML='';
+ for(let i=0;i<N*N;i++){const b=document.createElement('button');b.setAttribute('aria-label',`Fila ${(i/N|0)+1}, columna ${i%N+1}`);b.onclick=()=>pick(i);$('board').append(b)}
+ info();
+}
+function reveal(i){
+ if(open.has(i)||found===M)return;
+ open.add(i);
+ const b=$('board').children[i],n=near(i).filter(j=>mice.has(j)).length;
+ b.classList.add('open');
+ if(mice.has(i)){b.classList.add('hit');b.innerHTML=BICHO;found++}
+ else{b.textContent=n;miss++}
+ b.setAttribute('aria-label',b.getAttribute('aria-label')+': '+(mice.has(i)?'bloquito':n));
+ if(!mice.has(i)&&n===0){miss--;near(i).forEach(j=>{const before=open.has(j);reveal(j);if(!before&&!mice.has(j)&&near(j).some(k=>mice.has(k)))miss--})}
+}
+function pick(i){
+ if(open.has(i)||found===M)return;
+ const zero=!mice.has(i)&&!near(i).some(j=>mice.has(j)),m=miss;
+ reveal(i);
+ if(zero)miss=m+1;
+ info();
+}
+function info(){
+ const win=found===M;
+ $('status').textContent=win?`¡Los has cazado a todos! Fallos: ${miss}`:`${label}. Bloquitos: ${found} de ${M}. Fallos: ${miss}`;
+ $('share').hidden=!win;
+}
+$('share').onclick=async()=>{
+ const t=`🟪 Caza bloquitos (${label})\nHe encontrado los ${M} bloquitos con ${miss} fallos. ¿Puedes superarme?`;
+ try{await navigator.clipboard.writeText(t);$('share').textContent='Resultado copiado'}
+ catch(e){$('out').value=t;$('out').hidden=false;$('out').select()}
+};
+$('daily').onclick=()=>start(true);
+$('random').onclick=()=>start(false);
+start(true);
+</script>
+</body>
+</html>
